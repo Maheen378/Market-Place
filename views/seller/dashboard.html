@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seller Dashboard - MarketPlace</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="/">🛍️ MarketPlace</a>
+    <div id="navbar-links" class="d-flex align-items-center"></div>
+  </div>
+</nav>
+
+<div class="container mt-4">
+  <h3>🏪 Seller Dashboard</h3>
+
+  <!-- Tabs -->
+  <ul class="nav nav-tabs mt-3" id="sellerTabs">
+    <li class="nav-item">
+      <a class="nav-link active" href="#" onclick="showTab('products')">My Products</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="#" onclick="showTab('orders')">Incoming Orders</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="#" onclick="showTab('add')">+ Add Product</a>
+    </li>
+  </ul>
+
+  <!-- My Products Tab -->
+  <div id="tab-products" class="mt-4"></div>
+
+  <!-- Orders Tab -->
+  <div id="tab-orders" class="mt-4 d-none"></div>
+
+  <!-- Add Product Tab -->
+  <div id="tab-add" class="mt-4 d-none" style="max-width:600px;">
+    <div class="card p-4 shadow-sm">
+      <h5>Add New Product</h5>
+      <div id="addAlert" class="alert d-none"></div>
+      <div class="mb-3">
+        <label class="form-label">Product Name</label>
+        <input type="text" id="pName" class="form-control">
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Description</label>
+        <textarea id="pDesc" class="form-control" rows="3"></textarea>
+      </div>
+      <div class="row">
+        <div class="col">
+          <label class="form-label">Price ($)</label>
+          <input type="number" id="pPrice" class="form-control" min="0" step="0.01">
+        </div>
+        <div class="col">
+          <label class="form-label">Stock</label>
+          <input type="number" id="pStock" class="form-control" min="0">
+        </div>
+      </div>
+      <div class="mb-3 mt-3">
+        <label class="form-label">Category</label>
+        <select id="pCategory" class="form-select"></select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Product Image</label>
+        <input type="file" id="pImage" class="form-control" accept="image/*">
+      </div>
+      <button onclick="addProduct()" class="btn btn-success">Submit for Approval</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  const user = getUser();
+  if (!user || user.role !== 'seller') window.location.href = '/login';
+
+  function showTab(name) {
+    ['products', 'orders', 'add'].forEach(t => {
+      document.getElementById('tab-' + t).classList.add('d-none');
+    });
+    document.getElementById('tab-' + name).classList.remove('d-none');
+
+    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+    event.target.classList.add('active');
+  }
+
+  async function loadCategories() {
+    const cats = await fetch('/api/products/meta/categories').then(r => r.json());
+    const sel = document.getElementById('pCategory');
+    cats.forEach(c => sel.innerHTML += `<option value="${c.id}">${c.name}</option>`);
+  }
+
+  async function loadMyProducts() {
+    const products = await api('GET', '/api/products/seller/mine');
+    const div = document.getElementById('tab-products');
+
+    if (!products.length) {
+      div.innerHTML = '<div class="alert alert-info">No products yet. Add your first product!</div>';
+      return;
+    }
+
+    div.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+          <thead class="table-dark">
+            <tr><th>Name</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            ${products.map(p => `
+              <tr>
+                <td>${p.name}</td>
+                <td>$${parseFloat(p.price).toFixed(2)}</td>
+                <td>${p.stock}</td>
+                <td><span class="badge badge-${p.status}">${p.status}</span></td>
+                <td>
+                  <button onclick="deleteProduct(${p.id})" class="btn btn-sm btn-danger">Delete</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function deleteProduct(id) {
+    if (!confirm('Delete this product?')) return;
+    await api('DELETE', '/api/products/' + id);
+    loadMyProducts();
+  }
+
+  async function loadOrders() {
+    const orders = await api('GET', '/api/orders/seller');
+    const div = document.getElementById('tab-orders');
+
+    if (!orders.length) {
+      div.innerHTML = '<div class="alert alert-info">No orders for your products yet.</div>';
+      return;
+    }
+
+    div.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-bordered">
+          <thead class="table-dark">
+            <tr><th>Order ID</th><th>Product</th><th>Buyer</th><th>Qty</th><th>Price</th><th>Status</th><th>Date</th></tr>
+          </thead>
+          <tbody>
+            ${orders.map(o => `
+              <tr>
+                <td>#${o.id}</td>
+                <td>${o.product_name}</td>
+                <td>${o.buyer_name}</td>
+                <td>${o.quantity}</td>
+                <td>$${parseFloat(o.price_at_purchase).toFixed(2)}</td>
+                <td><span class="badge bg-warning text-dark">${o.status}</span></td>
+                <td>${new Date(o.created_at).toLocaleDateString()}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function addProduct() {
+    const name = document.getElementById('pName').value.trim();
+    const description = document.getElementById('pDesc').value.trim();
+    const price = document.getElementById('pPrice').value;
+    const stock = document.getElementById('pStock').value;
+    const category_id = document.getElementById('pCategory').value;
+    const imageFile = document.getElementById('pImage').files[0];
+
+    if (!name || !price || !stock) {
+      const box = document.getElementById('addAlert');
+      box.className = 'alert alert-warning'; box.textContent = 'Fill required fields'; return;
+    }
+
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('description', description);
+    formData.append('price', price);
+    formData.append('stock', stock);
+    formData.append('category_id', category_id);
+    if (imageFile) formData.append('image', imageFile);
+
+    const res = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + getToken() },
+      body: formData
+    }).then(r => r.json());
+
+    const box = document.getElementById('addAlert');
+    if (res.product) {
+      box.className = 'alert alert-success';
+      box.textContent = 'Product submitted for admin approval!';
+      loadMyProducts();
+    } else {
+      box.className = 'alert alert-danger';
+      box.textContent = res.message || 'Failed';
+    }
+  }
+
+  loadCategories();
+  loadMyProducts();
+  loadOrders();
+</script>
+</body>
+</html>

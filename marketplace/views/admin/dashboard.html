@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard - MarketPlace</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="/">🛍️ MarketPlace</a>
+    <span class="navbar-text text-warning fw-bold me-3">Admin Panel</span>
+    <div id="navbar-links" class="d-flex align-items-center"></div>
+  </div>
+</nav>
+
+<div class="container mt-4">
+  <h3>⚙️ Admin Dashboard</h3>
+
+  <!-- Stats -->
+  <div class="row g-3 mt-2" id="statsRow"></div>
+
+  <!-- Tabs -->
+  <ul class="nav nav-tabs mt-4">
+    <li class="nav-item">
+      <a class="nav-link active" href="#" onclick="showTab('products')">Products</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="#" onclick="showTab('users')">Users</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="#" onclick="showTab('orders')">Orders</a>
+    </li>
+  </ul>
+
+  <div id="tab-products" class="mt-4"></div>
+  <div id="tab-users" class="mt-4 d-none"></div>
+  <div id="tab-orders" class="mt-4 d-none"></div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  const user = getUser();
+  if (!user || user.role !== 'admin') window.location.href = '/login';
+
+  function showTab(name) {
+    ['products', 'users', 'orders'].forEach(t => document.getElementById('tab-' + t).classList.add('d-none'));
+    document.getElementById('tab-' + name).classList.remove('d-none');
+    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+    event.target.classList.add('active');
+  }
+
+  async function loadStats() {
+    const s = await api('GET', '/api/admin/stats');
+    document.getElementById('statsRow').innerHTML = `
+      <div class="col-md-3"><div class="stat-card bg-primary">👥 Users<br><strong>${s.total_users}</strong></div></div>
+      <div class="col-md-3"><div class="stat-card bg-success">📦 Products<br><strong>${s.total_products}</strong></div></div>
+      <div class="col-md-3"><div class="stat-card bg-warning text-dark">🕐 Pending<br><strong>${s.pending_products}</strong></div></div>
+      <div class="col-md-3"><div class="stat-card bg-dark">💰 Revenue<br><strong>$${parseFloat(s.total_revenue || 0).toFixed(2)}</strong></div></div>
+    `;
+  }
+
+  async function loadProducts() {
+    const products = await api('GET', '/api/admin/products');
+    const div = document.getElementById('tab-products');
+    div.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle table-hover">
+          <thead class="table-dark">
+            <tr><th>Name</th><th>Seller</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            ${products.map(p => `
+              <tr>
+                <td>${p.name}</td>
+                <td>${p.seller_name}</td>
+                <td>$${parseFloat(p.price).toFixed(2)}</td>
+                <td>${p.stock}</td>
+                <td><span class="badge badge-${p.status}">${p.status}</span></td>
+                <td>
+                  ${p.status === 'pending' ? `
+                    <button onclick="updateProduct(${p.id},'approved')" class="btn btn-sm btn-success me-1">✅ Approve</button>
+                    <button onclick="updateProduct(${p.id},'rejected')" class="btn btn-sm btn-warning me-1">❌ Reject</button>
+                  ` : ''}
+                  <button onclick="deleteProduct(${p.id})" class="btn btn-sm btn-danger">🗑</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function updateProduct(id, status) {
+    await api('PATCH', '/api/admin/products/' + id, { status });
+    loadProducts(); loadStats();
+  }
+
+  async function deleteProduct(id) {
+    if (!confirm('Delete this product?')) return;
+    await api('DELETE', '/api/admin/products/' + id);
+    loadProducts(); loadStats();
+  }
+
+  async function loadUsers() {
+    const users = await api('GET', '/api/admin/users');
+    const div = document.getElementById('tab-users');
+    div.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+          <thead class="table-dark">
+            <tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            ${users.map(u => `
+              <tr>
+                <td>${u.name}</td>
+                <td>${u.email}</td>
+                <td><span class="badge bg-${u.role === 'admin' ? 'danger' : u.role === 'seller' ? 'info' : 'secondary'}">${u.role}</span></td>
+                <td>${new Date(u.created_at).toLocaleDateString()}</td>
+                <td>
+                  ${u.role !== 'admin' ? `<button onclick="deleteUser(${u.id})" class="btn btn-sm btn-danger">Delete</button>` : '-'}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function deleteUser(id) {
+    if (!confirm('Delete this user?')) return;
+    await api('DELETE', '/api/admin/users/' + id);
+    loadUsers(); loadStats();
+  }
+
+  async function loadOrders() {
+    const orders = await api('GET', '/api/admin/orders');
+    const div = document.getElementById('tab-orders');
+    div.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+          <thead class="table-dark">
+            <tr><th>Order ID</th><th>Buyer</th><th>Total</th><th>Status</th><th>Date</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            ${orders.map(o => `
+              <tr>
+                <td>#${o.id}</td>
+                <td>${o.buyer_name}</td>
+                <td>$${parseFloat(o.total_price).toFixed(2)}</td>
+                <td>
+                  <select onchange="updateOrder(${o.id}, this.value)" class="form-select form-select-sm" style="width:140px;">
+                    <option ${o.status==='pending'?'selected':''}>pending</option>
+                    <option ${o.status==='shipped'?'selected':''}>shipped</option>
+                    <option ${o.status==='delivered'?'selected':''}>delivered</option>
+                    <option ${o.status==='cancelled'?'selected':''}>cancelled</option>
+                  </select>
+                </td>
+                <td>${new Date(o.created_at).toLocaleDateString()}</td>
+                <td><span class="badge bg-info">${o.status}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function updateOrder(id, status) {
+    await api('PATCH', '/api/admin/orders/' + id, { status });
+  }
+
+  loadStats();
+  loadProducts();
+  loadUsers();
+  loadOrders();
+</script>
+</body>
+</html>

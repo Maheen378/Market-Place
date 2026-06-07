@@ -1,0 +1,38 @@
+body { background: #f8f9fa; }
+
+.navbar { background: #2c3e50 !important; }
+
+.product-card {
+  transition: transform 0.2s, box-shadow 0.2s;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+}
+.product-card img {
+  height: 200px;
+  object-fit: cover;
+}
+
+.badge-pending   { background: #ffc107; color: #000; }
+.badge-approved  { background: #198754; }
+.badge-rejected  { background: #dc3545; }
+
+.hero {
+  background: linear-gradient(135deg, #2c3e50, #3498db);
+  color: white;
+  padding: 80px 0;
+  text-align: center;
+}
+
+.stat-card {
+  border-radius: 12px;
+  padding: 24px;
+  color: white;
+  font-size: 1.1rem;
+}
+
+.toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; }
